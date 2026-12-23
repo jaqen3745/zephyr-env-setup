@@ -9,6 +9,7 @@
 #   export UV_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
 set -euo pipefail
 
+SRC="$(cd "$(dirname "$0")" && pwd)"
 OWNER="${SUDO_USER:-root}"
 OWNER_HOME="$(getent passwd "$OWNER" | cut -d: -f6)"
 DIR="$OWNER_HOME/zephyr-lab"
@@ -51,101 +52,8 @@ git config --global --replace-all safe.directory '*'   # 有些子进程不继�
 
 step "2/7 项目文件"
 # 已存在的文件不覆盖，保留你的修改
-put() { if [ -e "$1" ]; then cat >/dev/null; else mkdir -p "$(dirname "$1")"; cat > "$1"; fi; }
+cp -rn "$SRC/project/." "$DIR/"
 cd "$DIR"
-put AGENTS.md <<'EOF_AGENTS'
-# Zephyr Wi-Fi 开发（ESP32-S3-DevKitC，Zephyr v4.5.1）
-
-每条 Bash 命令前先 `source ./env.sh`。
-
-## 目录
-- `apps/`：应用，一个子目录一个。目录为空时从 `zephyr/samples/` 复制一个示例开始。
-- `zephyr/`、`modules/`、`tools/`、`zephyr-sdk-*`：上游代码和工具链，不要改。
-- `out/`：构建产物，每块板、每个应用单独目录。
-
-## 命令
-| 目的 | 命令 |
-|---|---|
-| 仿真测试（应用带 `tests.yaml` 时） | `ZEPHYR_TOOLCHAIN_VARIANT=host west twister -p native_sim/native/64 -T apps/<app> -O out/twister -c -i` |
-| 编译到开发板 | `west build -p -b esp32s3_devkitc/esp32s3/procpu -d out/<app> apps/<app>` |
-| 烧录（需用户确认） | `west flash -d out/<app>` |
-| 调试 | 见 `esp32s3-board` skill |
-
-## 工作方式
-- API、Kconfig、设备树绑定先用 `zephyr-ai` MCP 查实，不凭记忆写。Skill 里的配置项可能过时，以查询结果和生成的 `out/<app>/zephyr/.config` 为准。
-- 改代码后依次：仿真测试 → 交叉编译 → （有板子时）烧录、读串口验证。
-- 汇报时写明做到哪一层；仿真通过不等于真板通过。`native_sim` 的虚拟射频不会产生真实断链事件。
-- 串口和调试探针同一时间只给一个使用者；烧录前关闭串口会话。
-- 禁止：`espefuse`、全片擦除、改分区表或 bootloader、安全启动和加密相关操作。需要时停下来问用户。
-- Wi-Fi 密码、证书不写进代码、日志和提交。
-EOF_AGENTS
-put CLAUDE.md <<'EOF_CLAUDE'
-@AGENTS.md
-EOF_CLAUDE
-put env.sh <<'EOF_ENV'
-# 用法：source ./env.sh（bash、zsh 均可）
-LAB="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-export ZEPHYR_BASE="$LAB/zephyr"
-[ -d "$LAB/zephyr-sdk-1.0.1" ] && export ZEPHYR_SDK_INSTALL_DIR="$LAB/zephyr-sdk-1.0.1"
-. "$LAB/.venv/bin/activate"
-export PATH="$LAB/bin:$PATH"
-EOF_ENV
-put .claude/settings.json <<'EOF_SETTINGS'
-{
-  "permissions": {
-    "ask": ["Bash(west flash:*)", "Bash(esptool:*)"],
-    "deny": ["Bash(espefuse:*)", "Bash(espefuse.py:*)", "Bash(esptool erase_flash:*)", "Bash(esptool erase-flash:*)", "Bash(west flash --erase:*)"]
-  }
-}
-EOF_SETTINGS
-put .claude/skills/esp32s3-board/SKILL.md <<'EOF_BOARD'
----
-name: esp32s3-board
-description: 在 ESP32-S3-DevKitC 真板上烧录、读串口、调试 Zephyr 固件的步骤和排错。要接触硬件时使用。
----
-
-# ESP32-S3-DevKitC（Zephyr v4.5.1）
-
-> 这些步骤还没有在真板上验证过。第一次执行后，把实际结果和差异改进本文件。
-
-## 接线
-板上两个 USB 口：**UART 口**（日志默认走 `uart0`，一般是 `/dev/ttyUSB0`）和 **USB 口**（内置 USB-JTAG，一般是 `/dev/ttyACM0`）。烧录和看日志用 UART 口；JTAG 调试用 USB 口。
-
-## 流程
-1. `ls -l /dev/serial/by-id/` 确认是哪块板、哪个口。认不出来就停下问用户。
-2. `west build -p -b esp32s3_devkitc/esp32s3/procpu -d out/<app> apps/<app>`
-3. 关闭串口会话，`west flash -d out/<app> --esp-device /dev/ttyUSB0`
-4. 用 `serial` MCP 以 115200 打开 UART 口，等启动横幅 `Booting Zephyr`，再发 shell 命令。
-5. 验证 Wi-Fi：`wifi scan`、`wifi connect -s <ssid> -k 1 -p <psk>`、`wifi status`。密码向用户要，不写进文件。
-
-## 调试
-- `west debugserver -d out/<app>` 启动 OpenOCD（端口 3333），另一个终端 `west debug` 或 `xtensa-espressif_esp32s3_zephyr-elf-gdb`。
-- `embedded-debugger` MCP：`backend=openocd`、`openocd_address=127.0.0.1:3333`。它的崩溃诊断只支持 Cortex-M，对本芯片无效，烧录和 RTT 也不支持该后端；读寄存器结果要和 GDB 对一下。
-- 崩溃时先保存串口日志和匹配的 `zephyr.elf`，再复位。用 `xtensa-espressif_esp32s3_zephyr-elf-addr2line -e out/<app>/zephyr/zephyr.elf <地址>` 定位。
-
-## 常见问题
-- 没有权限打开串口：当前用户要在 `dialout` 组（部署脚本会加，需重新登录）。
-- 进不了下载模式：按住 BOOT 再按 RESET。
-- 编译报缺固件 blob：`west blobs fetch hal_espressif`。
-EOF_BOARD
-put .claude/skills/firmware-loop/SKILL.md <<'EOF_LOOP'
----
-name: firmware-loop
-description: 按“复现、修改、仿真、编译、上板、汇报”的顺序完成一个固件改动。
-disable-model-invocation: true
----
-
-# 固件改动闭环
-
-1. 明确验收标准。能写成测试的写成 pytest 或 Ztest 用例，先跑出失败。
-2. 查 API 和配置用 `zephyr-ai`，只改与需求相关的代码。
-3. 仿真：对该应用跑 twister。核对实际执行的用例数，跳过和未运行不算通过。
-4. 交叉编译到 `esp32s3_devkitc/esp32s3/procpu`，看 Flash 和 RAM 占用。
-5. 有板子且用户同意时按 `esp32s3-board` 烧录验证。
-6. 同一问题最多修 5 轮；环境故障或目标不明确时停下。
-7. 汇报：改了什么、跑了哪些命令、通过数、哪些没验证。
-EOF_LOOP
-mkdir -p apps
 
 # zephyr-ai 需要 Node 24+；sudo 下通常看不到用户的 nvm，先找再装
 nb=$(ls -d "$OWNER_HOME"/.nvm/versions/node/*/bin 2>/dev/null | sort -V | tail -1 || true)
@@ -202,17 +110,11 @@ fi
 retry timeout 300 west blobs fetch hal_espressif
 retry timeout 300 west blobs fetch nrf_wifi
 
-step "6/7 串口 MCP、Skills"
+step "6/7 串口 MCP"
 if [ ! -x bin/serial-mcp ]; then
   retry curl -fL -o bin/serial-mcp.tmp \
     "https://github.com/qarnet/serial-mcp/releases/download/$SERIAL_MCP_VER/serial-mcp-x86_64-linux"
   chmod +x bin/serial-mcp.tmp; mv bin/serial-mcp.tmp bin/serial-mcp
-fi
-RTOS_SKILLS="wifi net-socket netbuf shell-commands threading kernel-synchronization kernel-datapassing isr device-drivers"
-if [ ! -d .claude/skills/zephyr-wifi ]; then
-  rm -rf tools/zephyr-rtos-ai
-  retry git clone -q --depth 1 https://github.com/ksachdeva/zephyr-rtos-ai tools/zephyr-rtos-ai
-  for n in $RTOS_SKILLS; do cp -r "tools/zephyr-rtos-ai/skills/zephyr-$n" .claude/skills/; done
 fi
 # clangd 不认识这两个 GCC 参数
 [ -f zephyr/.clangd ] || printf 'CompileFlags:\n  Remove: [-mfp16-format=*, -fno-reorder-functions]\n' > zephyr/.clangd
@@ -278,9 +180,6 @@ command -v node >/dev/null || PATH="$(ls -d "$HOME"/.nvm/versions/node/*/bin | t
 exec node "$L/tools/zephyr-ai/plugin/mcp/zephyr-mcp.mjs"
 W
   chmod +x bin/zephyr-ai-mcp
-  local n; for n in build-flash devicetree kconfig debugging testing; do
-    [ -e ".claude/skills/zephyr-$n" ] || cp -r "tools/zephyr-ai/plugin/skills/zephyr-$n" .claude/skills/
-  done
 }
 
 step "MCP Server"

@@ -1,0 +1,14 @@
+tests:
+  app.wifi.autoreconnect.sim:
+    harness: pytest
+    platform_allow:
+      - native_sim/native/64
+    integration_platforms:
+      - native_sim/native/64
+    timeout: 400
+    harness_config:
+      pytest_dut_scope: module
+      pytest_root:
+        - "pytest/test_reconnect.py"
+    tags:
+      - wifi

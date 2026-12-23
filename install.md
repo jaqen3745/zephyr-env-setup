@@ -25,10 +25,10 @@
 | `wireshark` | `uv tool install wireshark-mcp` | |
 | `embedded-debugger` | github.com/Adancurusul/embedded-debugger-mcp，tag v0.4.0 | 需 Rust 编译，编完可删工具链；启动参数 `serve` |
 
-5. Skills，放 `.claude/skills/`：从 github.com/ksachdeva/zephyr-rtos-ai 取 `zephyr-` 开头的 `wifi net-socket netbuf shell-commands threading kernel-synchronization kernel-datapassing isr device-drivers`；从 zephyr-ai 插件的 `skills/` 取 `zephyr-build-flash devicetree kconfig debugging testing`。另按文末内容生成两个。
+5. Skills，放 `.claude/skills/`：从 github.com/ksachdeva/zephyr-rtos-ai 取 `zephyr-` 开头的 `wifi net-socket netbuf shell-commands threading kernel-synchronization kernel-datapassing isr device-drivers`；从 zephyr-ai 插件的 `skills/` 取 `zephyr-build-flash devicetree kconfig debugging testing`。另有两个本仓库自带的。
 6. 硬件访问：使用者加入 `dialout`、`plugdev`；udev 规则放行 USB 厂商号 `303a`。
 7. Claude Code：使用者没有就装。
-8. 生成 `AGENTS.md`、`CLAUDE.md`、`env.sh`、`.claude/settings.json`（见文末）。
+8. 复制 `project/`（见文末）。
 
 ## 已知的坑（照做能省几小时）
 
@@ -64,31 +64,8 @@
 
 最后汇报：装了什么、改了系统哪些地方、验收结果、哪些没做到。真板相关（烧录、串口、JTAG、射频）没有验证过，不要说成可用。
 
-## 要生成的文件
+## 项目文件
 
-`env.sh`：设 `ZEPHYR_BASE`、`ZEPHYR_SDK_INSTALL_DIR`，激活 `.venv`。`CLAUDE.md` 只写一行 `@AGENTS.md`。
-
-`AGENTS.md`：
-
-```markdown
-# Zephyr Wi-Fi 开发（ESP32-S3-DevKitC，Zephyr v4.5.1）
-每条 Bash 命令前先 `source ./env.sh`。应用放 `apps/<名字>`，构建产物放 `out/<名字>`。上游源码和工具链不要改。
-- 编译：`west build -p -b esp32s3_devkitc/esp32s3/procpu -d out/<app> apps/<app>`；烧录前要用户确认。
-- 仿真：`ZEPHYR_TOOLCHAIN_VARIANT=host west twister -p native_sim/native/64 -T apps/<app>`
-- API、Kconfig、设备树绑定先用 `zephyr-ai` 查实；Skill 里的配置项可能过时，以 `.config` 为准。
-- 依次做：仿真测试 → 交叉编译 → 真板验证。汇报写明做到哪层；仿真通过不等于真板通过。
-- 禁止 `espefuse`、全片擦除、改分区表或 bootloader、安全启动和加密操作。
-- Wi-Fi 密码和证书不写进代码、日志和提交。
-```
-
-`.claude/settings.json`：`ask` 放 `Bash(west flash:*)`、`Bash(esptool:*)`；`deny` 放 `Bash(espefuse:*)`、`Bash(espefuse.py:*)`、`Bash(esptool erase_flash:*)`、`Bash(esptool erase-flash:*)`、`Bash(west flash --erase:*)`。
-
-Skill `esp32s3-board`（真板烧录、串口、调试时用；注明步骤未在真板验证，首次用后改进）：
-- 两个 USB 口：UART 口（日志走 `uart0`，一般 `/dev/ttyUSB0`）用于烧录和看日志；USB 口（内置 JTAG，一般 `/dev/ttyACM0`）用于调试。
-- `ls -l /dev/serial/by-id/` 认板 → 编译 → 关串口会话 → `west flash -d out/<app> --esp-device <口>` → `serial` MCP 115200，等 `Booting Zephyr` → `wifi scan / connect / status`。密码向用户要。
-- 调试：`west debugserver` 后接 `west debug`。`embedded-debugger` 用 `backend=openocd`；它的崩溃诊断只支持 Cortex-M，读寄存器要和 GDB 对一下。崩溃先存日志和 `zephyr.elf`，用 `addr2line` 定位。
-- 进不了下载模式：按住 BOOT 再按 RESET。
-
-Skill `firmware-loop`（只手动调用）：定验收标准并先写出失败的测试 → 用 `zephyr-ai` 查实后修改 → 仿真，核对实际执行数 → 交叉编译看占用 → 用户同意才上板 → 最多修 5 轮 → 汇报改了什么、命令、通过数、未验证项。
+把仓库的 `project/` 整个复制到安装目录（含隐藏的 `.claude/`）。里面是 `AGENTS.md`、`CLAUDE.md`、`env.sh`、权限与 MCP 启用设置、全部 Skills 和起步应用。第 5 条的 Skills 因此无需另外下载。
 
 写仿真 Wi-Fi 测试时注意：虚拟射频 `zephyr,wifi-hwsim` 关掉 AP 后 STA 收不到断链事件；测 WPA2 要开 `CONFIG_WIFI_NM_WPA_SUPPLICANT_CRYPTO_ALT`；`Connected` 是异步输出，可能混在命令回显里，正则不要用 `^`。

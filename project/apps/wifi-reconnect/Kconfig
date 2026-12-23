@@ -1,0 +1,8 @@
+config APP_SIM_BEACON_LOSS
+	bool "Emulate STA link loss when the simulated AP is disabled"
+	depends on WIFI_HWSIM
+	help
+	  wifi_hwsim does not notify the STA when the AP goes away. Raise the
+	  disconnect event on its behalf so reconnect logic can be tested.
+
+source "Kconfig.zephyr"

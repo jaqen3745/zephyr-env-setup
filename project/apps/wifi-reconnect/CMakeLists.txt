@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.28.0)
+find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
+project(wifi_reconnect)
+target_sources(app PRIVATE src/main.c)
+target_sources_ifdef(CONFIG_APP_SIM_BEACON_LOSS app PRIVATE src/sim_beacon_loss.c)

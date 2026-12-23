@@ -9,12 +9,19 @@ sudo bash install.sh
 bash verify.sh        # 可选：编译一个官方示例确认工具链可用
 ```
 
-装到当前用户的 `~/zephyr-lab`，之后 `cd ~/zephyr-lab && source ./env.sh && claude`。
+装到当前用户的 `~/zephyr-lab`，之后：
+
+```bash
+cd ~/zephyr-lab && source ./env.sh && claude
+```
+
+`CLAUDE.md`、Skills、权限和本地 MCP 开箱即用。需要你自己做的只有：登录 Claude、首次进目录时确认信任该文件夹、用 `/mcp` 登录 `zephyr-docs`；串口权限要注销重登一次才生效。
 
 | 文件 | 说明 |
 |---|---|
 | `install.sh` | 完整版，中断后直接重跑，带下载重试 |
 | `install-simple.sh` | 精简版，顺序执行无判断；要求网络正常、Claude Code 已装、`~/zephyr-lab` 不存在 |
+| `project/` | 装进工作区的内容：`AGENTS.md`、`CLAUDE.md`、`.claude/`（设置与 Skills）、起步应用 |
 | `verify.sh` | 装后检查 |
 | `install.md` | 不跑脚本时，让 Claude 照着装 |
 
@@ -32,4 +39,4 @@ bash verify.sh        # 可选：编译一个官方示例确认工具链可用
 
 国内网络可先 `export UV_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple`，再用 `sudo -E bash install.sh`。
 
-第三方组件在安装时从各自仓库下载，遵循各自的许可证。
+部分 Skill 为第三方内容，见 `third_party/`；其他第三方组件在安装时从各自仓库下载。

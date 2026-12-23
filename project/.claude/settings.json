@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(west flash:*)",
+      "Bash(esptool:*)"
+    ],
+    "deny": [
+      "Bash(espefuse:*)",
+      "Bash(espefuse.py:*)",
+      "Bash(esptool erase_flash:*)",
+      "Bash(esptool erase-flash:*)",
+      "Bash(west flash --erase:*)"
+    ]
+  },
+  "enabledMcpjsonServers": [
+    "zephyr-ai",
+    "serial",
+    "zephyr-docs",
+    "wireshark",
+    "embedded-debugger"
+  ]
+}
